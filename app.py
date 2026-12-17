@@ -4,7 +4,9 @@ Only layout lives here. Checking answers and predicting happen in diabetes_risk/
 Run locally with:  streamlit run app.py
 """
 
+import base64
 import json
+import math
 from html import escape
 from pathlib import Path
 
@@ -20,7 +22,9 @@ from diabetes_risk.features import (
 )
 from diabetes_risk.predict import Factor, RiskResult, predict
 
-METADATA = json.loads((Path(__file__).parent / "models" / "metadata.json").read_text())
+ROOT = Path(__file__).parent
+METADATA = json.loads((ROOT / "models" / "metadata.json").read_text())
+STYLE = (ROOT / "assets" / "style.css").read_text()
 LOW_BELOW = METADATA["risk_bands"]["low_below"]
 HIGH_FROM = METADATA["risk_bands"]["high_from"]
 SOURCE_URL = "https://github.com/SarthoPramanik1075/Diabetes-Risk-Prediction"
@@ -36,17 +40,44 @@ BANDS = {
     "High": ("red", "#B91C1C", "#FEE2E2"),
 }
 RAISE_COLOUR, LOWER_COLOUR = "#B91C1C", "#047857"
-SCALE_MAX = 0.5  # the risk scale runs from 0% to 50%+
+SCALE_MAX = 0.5  # the risk gauge runs from 0% to 50%+
+GAUGE_COLOURS = {"Low": "#6EE7B7", "Medium": "#FCD34D", "High": "#FCA5A5"}
+
+# Blood drop with a pulse line, shown in the banner on wide screens.
+HERO_ART = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <path d="M60 10 C60 10 24 52 24 76 a36 36 0 0 0 72 0 C96 52 60 10 60 10z"
+        fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.55)" stroke-width="2.5"/>
+  <polyline points="34,80 48,80 54,66 62,94 70,72 76,80 88,80" fill="none"
+            stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>"""
+
+def svg_image(svg: str, alt: str, css_class: str = "", style: str = "") -> str:
+    """Embed an SVG drawing as an <img>. st.html strips inline <svg>, but allows images."""
+    data = base64.b64encode(svg.encode()).decode()
+    return (f'<img src="data:image/svg+xml;base64,{data}" alt="{escape(alt)}" '
+            f'class="{css_class}" style="{style}">')
+
 
 st.set_page_config(page_title="Diabetes Risk Check", page_icon="🩺", layout="centered")
 
 
 def show_header() -> None:
-    st.title("Diabetes Risk Check")
-    st.markdown("Answer a few everyday questions to estimate your chance of having "
-                "**prediabetes or diabetes**, and see which answers matter most.")
-    st.caption(":material/schedule: About 1 minute  ·  :material/lock: Nothing is stored  ·  "
-               ":material/groups: Based on 253,680 survey answers")
+    st.html(f"<style>{STYLE}</style>")
+    st.html(f"""<div class="drc-hero">{svg_image(HERO_ART, "", "drc-art")}
+  <h1>Diabetes Risk Check</h1>
+  <p>Answer a few everyday questions to estimate your chance of having prediabetes or diabetes,
+     and see which answers matter most.</p>
+  <div class="drc-chips">
+    <span class="drc-chip">⏱ About 1 minute</span>
+    <span class="drc-chip">🔒 Nothing is stored</span>
+    <span class="drc-chip">✚ Based on 253,680 survey answers</span>
+  </div>
+</div>""")
+
+
+def step_heading(number: int, title: str, subtitle: str) -> None:
+    st.html(f'<div class="drc-step"><div class="drc-num">{number}</div><div>'
+            f'<div class="drc-title">{title}</div><div class="drc-sub">{subtitle}</div></div></div>')
 
 
 def choice(label: str, options: list[str]) -> str | None:
@@ -59,8 +90,8 @@ def show_form() -> dict | None:
     units = st.segmented_control("Units", ["Metric (cm, kg)", "US (ft, in, lb)"],
                                  default="Metric (cm, kg)", required=True)
 
-    with st.form("questions", border=True):
-        st.subheader("1 · About you", divider="gray")
+    with st.form("questions", border=False):
+        step_heading(1, "About you", "Used to work out your age group and BMI")
         col1, col2 = st.columns(2)
         age = col1.number_input("Age (years)", min_value=MIN_AGE, max_value=MAX_AGE,
                                 value=None, step=1, placeholder="e.g. 45")
@@ -84,7 +115,8 @@ def show_form() -> dict | None:
             height_cm = None if feet is None else feet_inches_to_cm(feet, inches or 0)
             weight_kg = None if pounds is None else pounds_to_kg(pounds)
 
-        st.subheader("2 · Your health", divider="gray")
+        st.space("small")
+        step_heading(2, "Your health", "Answer as best you can. “Not sure” is fine")
         high_bp = choice("Has a doctor or nurse ever told you that you have **high blood pressure**?",
                          YES_NO_UNSURE)
         high_chol = choice("Has a doctor or nurse ever told you that you have **high cholesterol**?",
@@ -135,44 +167,47 @@ def to_answers(raw: dict) -> FormAnswers:
 
 
 def scale_position(probability: float) -> float:
-    """Where a probability sits on the 0-50%+ scale, as a percentage of its width."""
+    """Where a probability sits on the 0-50%+ gauge, as a percentage of its length."""
     return min(probability, SCALE_MAX) / SCALE_MAX * 100
 
 
-def risk_scale_html(probability: float, average: float) -> str:
-    """A Low / Medium / High bar with pointers for the visitor (above) and the survey average (below)."""
-    low_w = scale_position(LOW_BELOW)
-    med_w = scale_position(HIGH_FROM) - low_w
-    high_w = 100 - low_w - med_w
+def gauge_svg(probability: float, average: float, colour: str, label: str) -> str:
+    """A half-circle gauge: coloured Low / Medium / High arcs, a knob for the visitor and
+    a tick for the survey average."""
+    cx, cy, r, width = 130, 146, 98, 22
+
+    def point(position: float, radius: float) -> tuple[float, float]:
+        angle = math.radians(180 - position * 1.8)
+        return cx + radius * math.cos(angle), cy - radius * math.sin(angle)
+
+    def arc(start: float, end: float, stroke: str) -> str:
+        (x0, y0), (x1, y1) = point(start, r), point(end, r)
+        return (f'<path d="M{x0:.1f},{y0:.1f} A{r},{r} 0 0 1 {x1:.1f},{y1:.1f}" '
+                f'stroke="{stroke}" stroke-width="{width}" fill="none"/>')
+
+    low, high = scale_position(LOW_BELOW), scale_position(HIGH_FROM)
+    gap = 0.8
+    arcs = (arc(0, low - gap, GAUGE_COLOURS["Low"]) + arc(low + gap, high - gap, GAUGE_COLOURS["Medium"])
+            + arc(high + gap, 100, GAUGE_COLOURS["High"]))
     you = scale_position(probability)
+    kx, ky = point(you, r)
     avg = scale_position(average)
-    you_text = f"{probability:.0%}" if probability >= 0.01 else "under 1%"
-
-    def label_left(pos: float) -> float:  # keep labels inside the bar
-        return min(max(pos, 9), 91)
-
-    ranges = {"Low": f"under {LOW_BELOW:.0%}", "Medium": f"{LOW_BELOW:.0%}–{HIGH_FROM:.0%}",
-              "High": f"{HIGH_FROM:.0%}+"}
-    zones = "".join(
-        f'<div style="width:{w}%;background:{BANDS[name][2]};color:{BANDS[name][1]};'
-        f'display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;">'
-        f'<span style="font-size:0.74rem;font-weight:700;">{name}</span>'
-        f'<span style="font-size:0.64rem;opacity:0.85;">{ranges[name]}</span></div>'
-        for name, w in (("Low", low_w), ("Medium", med_w), ("High", high_w))
-    )
+    # The average is marked outside the arc, so the visitor's knob never hides it.
+    (ax0, ay0), (ax1, ay1) = point(avg, r + 13), point(avg, r + 22)
+    lx, ly = point(avg, r + 31)
     return f"""
-<div role="img" aria-label="Your estimate {you_text} on a scale from low to high; survey average {average:.0%}"
-     style="position:relative;padding:30px 0 26px;font-family:inherit;">
-  <div style="position:absolute;top:0;left:{label_left(you)}%;transform:translateX(-50%);
-              font-size:0.8rem;font-weight:700;color:#1F2933;white-space:nowrap;">You · {you_text}</div>
-  <div style="position:absolute;top:19px;left:{you}%;transform:translateX(-50%);width:0;height:0;
-              border-left:7px solid transparent;border-right:7px solid transparent;border-top:9px solid #1F2933;"></div>
-  <div style="display:flex;height:38px;border-radius:8px;overflow:hidden;">{zones}</div>
-  <div style="position:absolute;top:71px;left:{avg}%;transform:translateX(-50%);width:0;height:0;
-              border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:7px solid #6B7280;"></div>
-  <div style="position:absolute;top:79px;left:{label_left(avg)}%;transform:translateX(-50%);
-              font-size:0.72rem;color:#6B7280;white-space:nowrap;">Survey average · {average:.0%}</div>
-</div>"""
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 180"
+     font-family="'Source Sans Pro', 'Source Sans 3', -apple-system, 'Segoe UI', sans-serif">
+  {arcs}
+  <line x1="{ax0:.1f}" y1="{ay0:.1f}" x2="{ax1:.1f}" y2="{ay1:.1f}" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="{lx:.1f}" y="{ly:.1f}" text-anchor="middle" font-size="9.5" fill="#64748B">avg {average:.0%}</text>
+  <circle cx="{kx:.1f}" cy="{ky:.1f}" r="12" fill="#fff" stroke="{colour}" stroke-width="5"
+          style="filter:drop-shadow(0 2px 3px rgba(0,0,0,0.25));"/>
+  <text x="{cx}" y="{cy - 14}" text-anchor="middle" font-size="40" font-weight="800" fill="{colour}">{escape(label)}</text>
+  <text x="{cx}" y="{cy + 8}" text-anchor="middle" font-size="11" fill="#6B7280">estimated risk</text>
+  <text x="{point(0, r)[0]:.1f}" y="{cy + 30}" text-anchor="middle" font-size="9" fill="#94A3B8">0%</text>
+  <text x="{point(100, r)[0]:.1f}" y="{cy + 30}" text-anchor="middle" font-size="9" fill="#94A3B8">{SCALE_MAX:.0%}+</text>
+</svg>"""
 
 
 def reasons_html(title: str, factors: list[Factor], colour: str, arrow: str, biggest: float) -> str:
@@ -190,28 +225,35 @@ def reasons_html(title: str, factors: list[Factor], colour: str, arrow: str, big
 
 def show_result(result: RiskResult) -> None:
     badge_colour, strong, _ = BANDS[result.band]
-    with st.container(border=True):
+    percent = f"{result.probability:.0%}" if result.probability >= 0.01 else "<1%"
+    st.html(f"<style>.st-key-result_card {{ border-top-color: {strong}; }}</style>")
+
+    with st.container(key="result_card"):
         st.caption("YOUR ESTIMATE")
-        percent = f"{result.probability:.0%}" if result.probability >= 0.01 else "Under 1%"
-        st.markdown(f'<div style="font-size:3rem;font-weight:700;line-height:1.1;color:{strong};">'
-                    f"{percent}</div>", unsafe_allow_html=True)
-        st.badge(f"{result.band} risk", color=badge_colour)
+        left, right = st.columns([1.1, 1], vertical_alignment="center")
+        with left:
+            st.html(svg_image(
+                gauge_svg(result.probability, result.survey_average, strong, percent),
+                alt=f"Gauge: your estimate {percent}, {result.band.lower()} risk; "
+                    f"survey average {result.survey_average:.0%}",
+                style="width:100%;max-width:330px;display:block;margin:0 auto;"))
+        with right:
+            st.badge(f"{result.band} risk", color=badge_colour, icon=":material/monitor_heart:")
+            ratio = result.probability / result.survey_average
+            if ratio >= 1.15:
+                comparison = f"about **{ratio:.1f} times** the survey average"
+            elif ratio <= 0.85:
+                comparison = "**below** the survey average"
+            else:
+                comparison = "close to the survey average"
+            out_of_100 = round(result.probability * 100)
+            count = f"about **{out_of_100}**" if out_of_100 >= 1 else "**fewer than 1**"
+            st.markdown(f"Out of 100 people who answered like you, {count} had prediabetes or "
+                        f"diabetes. That is {comparison} of {result.survey_average:.0%}.")
+            st.caption(f"Your BMI: {result.bmi:.1f}  ·  Low under {LOW_BELOW:.0%}, "
+                       f"High {HIGH_FROM:.0%} or more")
 
-        ratio = result.probability / result.survey_average
-        if ratio >= 1.15:
-            comparison = f"about **{ratio:.1f} times** the survey average"
-        elif ratio <= 0.85:
-            comparison = "**below** the survey average"
-        else:
-            comparison = "close to the survey average"
-        out_of_100 = round(result.probability * 100)
-        count = f"about **{out_of_100}**" if out_of_100 >= 1 else "**fewer than 1**"
-        st.markdown(f"Out of 100 people who answered like you, {count} had prediabetes or "
-                    f"diabetes. That is {comparison}.")
-        st.html(risk_scale_html(result.probability, result.survey_average))
-        st.caption(f"Your BMI: {result.bmi:.1f}")
-
-    with st.container(border=True):
+    with st.container(key="reasons_card"):
         st.markdown("##### What made the biggest difference")
         st.caption("Compared with the average person in the survey. Longer bars mattered more.")
         raised, lowered = result.raised_by[:4], result.lowered_by[:4]
@@ -251,8 +293,10 @@ def show_about() -> None:
             "Each reason above is that answer's exact share of the difference between your "
             "estimate and the average person's."
         )
-    st.caption(f"Your answers are not stored. They are used only to calculate this estimate and "
-               f"disappear when you close the page.  ·  [Source code on GitHub]({SOURCE_URL})")
+    st.html(f'<div class="drc-footer">🔒 Your answers are not stored. They are used only to '
+            f'calculate this estimate and disappear when you close the page.<br>'
+            f'Built with scikit-learn and Streamlit · <a href="{SOURCE_URL}" target="_blank" '
+            f'rel="noopener">Source code on GitHub</a></div>')
 
 
 def main() -> None:

@@ -1,0 +1,86 @@
+/* Custom look for Diabetes Risk Check.
+   Selectors use Streamlit's data-testid attributes and the st-key-* classes added to
+   containers created with key=..., which are stable for the pinned Streamlit version. */
+
+.stApp { background: #F3F6F5; }
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stMainBlockContainer"] { padding-top: 2.2rem; padding-bottom: 3rem; max-width: 780px; }
+
+/* Hero banner */
+.drc-hero {
+  position: relative; overflow: hidden;
+  background: linear-gradient(135deg, #0F766E 0%, #115E59 55%, #134E4A 100%);
+  color: #fff; border-radius: 20px; padding: 30px 32px 26px;
+  box-shadow: 0 12px 32px rgba(15, 118, 110, 0.25);
+}
+.drc-hero::after {  /* soft light circle for depth */
+  content: ""; position: absolute; width: 320px; height: 320px; right: -90px; top: -120px;
+  background: radial-gradient(circle, rgba(255,255,255,0.18), rgba(255,255,255,0) 70%);
+}
+.drc-hero h1 { color: #fff; font-size: 2.3rem; font-weight: 750; margin: 0 0 6px; padding: 0; line-height: 1.15; }
+.drc-hero p { color: rgba(255,255,255,0.88); font-size: 1.05rem; margin: 0 0 18px; max-width: 470px; line-height: 1.5; }
+.drc-hero .drc-chips { display: flex; flex-wrap: wrap; gap: 8px; position: relative; z-index: 1; }
+.drc-hero .drc-chip {
+  background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22);
+  border-radius: 999px; padding: 5px 12px; font-size: 0.82rem; color: #fff; white-space: nowrap;
+}
+.drc-hero .drc-art { position: absolute; right: 30px; top: 24px; width: 112px; opacity: 0.95; z-index: 1; }
+@media (max-width: 640px) {
+  [data-testid="stMainBlockContainer"] { padding-top: 3.4rem; }  /* clear the corner toolbar */
+  .drc-hero { padding: 24px 20px 20px; }
+  .drc-hero h1 { font-size: 1.8rem; }
+  .drc-hero .drc-art { display: none; }
+}
+
+/* Cards */
+[data-testid="stForm"],
+.st-key-result_card,
+.st-key-reasons_card {
+  background: #fff; border: 1px solid #E2E9E7; border-radius: 18px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 10px 28px rgba(16, 24, 40, 0.06);
+}
+[data-testid="stForm"] { padding: 1.6rem 1.7rem 1.4rem; }
+.st-key-result_card, .st-key-reasons_card { padding: 1.5rem 1.7rem; }
+.st-key-result_card { border-top-width: 6px; }
+@media (max-width: 640px) {
+  [data-testid="stForm"], .st-key-result_card, .st-key-reasons_card { padding: 1.1rem 1rem; }
+}
+
+/* Numbered section headings inside the form */
+.drc-step { display: flex; align-items: center; gap: 12px; margin: 6px 0 2px; }
+.drc-step .drc-num {
+  flex: none; width: 34px; height: 34px; border-radius: 50%;
+  background: #E6F4F1; color: #0F766E; font-weight: 750; font-size: 1rem;
+  display: flex; align-items: center; justify-content: center;
+}
+.drc-step .drc-title { font-size: 1.22rem; font-weight: 700; color: #1F2933; line-height: 1.2; }
+.drc-step .drc-sub { font-size: 0.82rem; color: #6B7280; }
+
+/* Answer buttons: chosen answer filled in teal */
+/* !important: Streamlit's own rule for the selected button is more specific. */
+[data-testid="stButtonGroup"] button[aria-checked="true"] {
+  background: #0F766E !important; border-color: #0F766E !important;
+}
+[data-testid="stButtonGroup"] button[aria-checked="true"] p { color: #fff !important; font-weight: 600; }
+[data-testid="stButtonGroup"] button:hover { border-color: #0F766E; }
+
+/* Main button */
+button[data-testid="stBaseButton-primaryFormSubmit"] {
+  background: linear-gradient(135deg, #0F766E, #0D9488); border: none;
+  min-height: 3rem; border-radius: 12px; font-weight: 650;
+  box-shadow: 0 8px 18px rgba(15, 118, 110, 0.28);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+button[data-testid="stBaseButton-primaryFormSubmit"]:hover {
+  transform: translateY(-1px); filter: brightness(1.07);
+  box-shadow: 0 12px 24px rgba(15, 118, 110, 0.32);
+}
+button[data-testid="stBaseButton-primaryFormSubmit"] p { font-size: 1.02rem; color: #fff; }
+
+/* Expanders and notes match the cards */
+[data-testid="stExpander"] details { background: #fff; border-radius: 14px; border-color: #E2E9E7; }
+[data-testid="stAlert"] { border-radius: 14px; }
+
+/* Footer */
+.drc-footer { text-align: center; color: #6B7280; font-size: 0.82rem; margin-top: 8px; line-height: 1.6; }
+.drc-footer a { color: #0F766E; text-decoration: none; font-weight: 600; }

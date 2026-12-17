@@ -50,7 +50,7 @@ def html_text(app: AppTest) -> str:
 
 def test_page_loads_without_a_result():
     app = start()
-    assert app.title[0].value == "Diabetes Risk Check"
+    assert "Diabetes Risk Check" in html_text(app)
     assert "YOUR ESTIMATE" not in page_text(app)
 
 
@@ -62,7 +62,7 @@ def test_empty_form_lists_missing_answers():
 
 def test_healthy_person_gets_low():
     app = submit(fill(start(), HEALTHY))
-    assert "Under 1%" in page_text(app)
+    assert "&lt;1%" in html_text(app)
     assert "fewer than 1" in page_text(app)
     assert "Low risk" in page_text(app)
     assert "below** the survey average" in page_text(app)
