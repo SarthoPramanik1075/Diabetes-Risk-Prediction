@@ -1,0 +1,4 @@
+[tool.pytest.ini_options]
+# Lets tests import the diabetes_risk package from the project folder.
+pythonpath = ["."]
+testpaths = ["tests"]
