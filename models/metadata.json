@@ -1,0 +1,70 @@
+{
+  "model_name": "Logistic regression (flexible)",
+  "trained_on": "2026-12-17",
+  "features": [
+    "HighBP",
+    "HighChol",
+    "BMI",
+    "Stroke",
+    "HeartDiseaseorAttack",
+    "PhysActivity",
+    "GenHlth",
+    "DiffWalk",
+    "Sex",
+    "Age"
+  ],
+  "target": "Diabetes_binary (0 = no diabetes, 1 = prediabetes or diabetes)",
+  "excluded_rows_bmi_above": {
+    "limit": 70,
+    "rows": 584
+  },
+  "survey_average_rate": 0.1394,
+  "risk_bands": {
+    "low_below": 0.1,
+    "high_from": 0.25
+  },
+  "split": {
+    "train": 151857,
+    "validation": 50619,
+    "test": 50620,
+    "seed": 42
+  },
+  "selection_rule": "Best boosting model (Boosting lr=0.05 leaves=15 l2=1.0) beat the best logistic regression by +0.0030 validation ROC-AUC; the threshold for choosing boosting is +0.01.",
+  "validation_scores": {
+    "roc_auc": 0.8199,
+    "pr_auc": 0.4167,
+    "brier": 0.0984,
+    "log_loss": 0.3192,
+    "mean_predicted": 0.1398
+  },
+  "test_scores": {
+    "roc_auc": 0.821,
+    "pr_auc": 0.4166,
+    "brier": 0.0984,
+    "log_loss": 0.3184,
+    "mean_predicted": 0.1399
+  },
+  "test_risk_bands": [
+    {
+      "band": "Low",
+      "share_of_people": 0.5631,
+      "actual_rate": 0.0366
+    },
+    {
+      "band": "Medium",
+      "share_of_people": 0.2404,
+      "actual_rate": 0.1744
+    },
+    {
+      "band": "High",
+      "share_of_people": 0.1965,
+      "actual_rate": 0.3908
+    }
+  ],
+  "versions": {
+    "python": "3.13.0",
+    "scikit-learn": "1.10.0",
+    "pandas": "3.1.2",
+    "numpy": "2.5.5"
+  }
+}
