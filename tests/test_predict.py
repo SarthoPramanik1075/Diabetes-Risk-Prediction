@@ -77,6 +77,9 @@ def test_not_sure_adds_a_note_and_matches_no():
     unsure = predict(replace(HEALTHY, high_blood_pressure="not_sure"))
     assert unsure.probability == pytest.approx(predict(HEALTHY).probability)
     assert "blood pressure" in unsure.notes[0]
+    reasons = [f.description for f in unsure.lowered_by + unsure.raised_by]
+    assert "No high blood pressure" not in reasons
+    assert "Blood pressure unknown (counted as normal)" in reasons
 
 
 def test_very_high_bmi_adds_a_note():

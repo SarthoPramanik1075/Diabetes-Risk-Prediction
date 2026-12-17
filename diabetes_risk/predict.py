@@ -138,7 +138,12 @@ def predict(answers: FormAnswers) -> RiskResult:
     probability = float(model.pipeline.predict_proba(pd.DataFrame([row])[model.features])[0, 1])
 
     effects = _effects(model, row)
-    factors = [Factor(_describe(f, row), e) for f, e in effects.items() if abs(e) >= MIN_EFFECT_TO_SHOW]
+    descriptions = {feature: _describe(feature, row) for feature in effects}
+    if answers.high_blood_pressure == "not_sure":
+        descriptions["HighBP"] = "Blood pressure unknown (counted as normal)"
+    if answers.high_cholesterol == "not_sure":
+        descriptions["HighChol"] = "Cholesterol unknown (counted as normal)"
+    factors = [Factor(descriptions[f], e) for f, e in effects.items() if abs(e) >= MIN_EFFECT_TO_SHOW]
     raised_by = sorted((f for f in factors if f.effect > 0), key=lambda f: -f.effect)
     lowered_by = sorted((f for f in factors if f.effect < 0), key=lambda f: f.effect)
 
