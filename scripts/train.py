@@ -192,6 +192,17 @@ def main() -> int:
     REPORTS_DIR.mkdir(exist_ok=True)
     joblib.dump(model, MODELS_DIR / "model.joblib", compress=3)
 
+    # The app explains an estimate by comparing each answer with the average person in the
+    # training data. For logistic regression that is exact: each answer's contribution is
+    # coefficient x (its value - the average value), and the contributions add up to the
+    # difference between this person's log-odds and the average person's.
+    explanation_baseline = None
+    if "prep" in model.named_steps:
+        transformed = model.named_steps["prep"].transform(train[APP_FEATURES])
+        means = np.asarray(transformed.mean(axis=0)).ravel()
+        names = model.named_steps["prep"].get_feature_names_out()
+        explanation_baseline = {name: round(float(m), 8) for name, m in zip(names, means)}
+
     metadata = {
         "model_name": chosen,
         "trained_on": date.today().isoformat(),
@@ -200,6 +211,7 @@ def main() -> int:
         "excluded_rows_bmi_above": {"limit": MAX_PLAUSIBLE_BMI, "rows": excluded},
         "survey_average_rate": round(float(df[TARGET].mean()), 4),
         "risk_bands": {"low_below": LOW_BELOW, "high_from": HIGH_FROM},
+        "explanation_baseline": explanation_baseline,
         "split": {"train": len(train), "validation": len(val), "test": len(test), "seed": SEED},
         "selection_rule": reason,
         "validation_scores": results[chosen]["val"],
